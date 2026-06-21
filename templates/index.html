@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PhishGuard &mdash; Email Threat Analysis Console</title>
+<meta name="description" content="Rule-based phishing email detection console. Paste an email to scan it for credential-harvesting language, urgency tactics, and malicious URL patterns.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="scanline-overlay" aria-hidden="true"></div>
+
+<!-- ============================== HEADER ============================== -->
+<header class="topbar">
+  <div class="topbar__inner">
+    <div class="brand">
+      <span class="brand__mark" aria-hidden="true">&#x1F6E1;</span>
+      <div class="brand__text">
+        <span class="brand__name">PHISH<span class="brand__name-accent">GUARD</span></span>
+        <span class="brand__tagline">Email Threat Analysis Console</span>
+      </div>
+    </div>
+    <div class="topbar__status">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span class="topbar__status-text">ENGINE: RULE-BASED &middot; NO AI / NO ML</span>
+    </div>
+  </div>
+</header>
+
+<!-- ============================== MAIN ============================== -->
+<main class="console">
+
+  <!-- ---------- INPUT PANEL ---------- -->
+  <section class="panel panel--input" aria-labelledby="input-heading">
+    <div class="panel__header">
+      <span class="panel__eyebrow">&gt; INPUT</span>
+      <h2 id="input-heading" class="panel__title">Paste Email Content</h2>
+    </div>
+
+    <p class="panel__hint">
+      Paste the full raw email &mdash; headers, body, and any links &mdash; for the most accurate scan.
+    </p>
+
+    <label for="email-input" class="sr-only">Email content to analyze</label>
+    <textarea
+      id="email-input"
+      class="email-textarea"
+      placeholder="Paste the email content here...&#10;&#10;e.g. &quot;Dear Customer, your account has been suspended. Click here to verify your account: http://192.168.1.1/login&quot;"
+      maxlength="50000"
+      spellcheck="false"
+    ></textarea>
+
+    <div class="textarea-meta">
+      <span id="char-count">0</span> / 50,000 characters
+    </div>
+
+    <div id="error-banner" class="error-banner" role="alert" hidden></div>
+
+    <div class="action-row">
+      <button id="sample-btn" type="button" class="btn btn--ghost">
+        Load Sample Phishing Email
+      </button>
+      <button id="analyze-btn" type="button" class="btn btn--primary">
+        <span id="analyze-btn-label">Analyze Email</span>
+        <span id="analyze-spinner" class="spinner" hidden aria-hidden="true"></span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ---------- RESULTS PANEL ---------- -->
+  <section class="panel panel--results" aria-labelledby="results-heading">
+    <div class="panel__header">
+      <span class="panel__eyebrow">&gt; VERDICT</span>
+      <h2 id="results-heading" class="panel__title">Detection Result</h2>
+    </div>
+
+    <!-- Empty state, shown before first analysis -->
+    <div id="empty-state" class="empty-state">
+      <svg class="empty-state__icon" viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 6"/>
+        <path d="M60 28 L88 40 V62 C88 80 76 92 60 98 C44 92 32 80 32 62 V40 Z"
+              fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M48 60 L57 70 L74 50" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round" opacity="0.35"/>
+      </svg>
+      <p class="empty-state__text">Awaiting input.</p>
+      <p class="empty-state__subtext">Paste an email on the left and run a scan to see the verdict here.</p>
+    </div>
+
+    <!-- Scanning / loading state -->
+    <div id="scanning-state" class="scanning-state" hidden>
+      <div class="scanning-state__bar"><div class="scanning-state__bar-fill"></div></div>
+      <p class="scanning-state__text">SCANNING EMAIL FOR THREAT INDICATORS&hellip;</p>
+    </div>
+
+    <!-- Populated results, hidden until an analysis completes -->
+    <div id="results-content" class="results-content" hidden>
+
+      <div class="verdict-block">
+        <div class="gauge-wrap">
+          <svg class="gauge" viewBox="0 0 160 160" aria-hidden="true">
+            <circle class="gauge__track" cx="80" cy="80" r="68" />
+            <circle id="gauge-fill" class="gauge__fill" cx="80" cy="80" r="68" />
+          </svg>
+          <div class="gauge__center">
+            <span id="score-value" class="gauge__score">0</span>
+            <span class="gauge__score-label">RISK SCORE</span>
+          </div>
+        </div>
+        <div class="verdict-detail">
+          <span id="result-badge" class="result-badge">SAFE</span>
+          <p id="result-summary" class="verdict-detail__summary"></p>
+        </div>
+      </div>
+
+      <div class="result-section">
+        <h3 class="result-section__title">&gt; DETECTION REASONS</h3>
+        <ul id="reasons-list" class="reasons-list"></ul>
+      </div>
+
+      <div class="result-section">
+        <h3 class="result-section__title">&gt; SUSPICIOUS KEYWORDS FOUND</h3>
+        <div id="keywords-list" class="chip-list"></div>
+      </div>
+
+      <div class="result-section">
+        <h3 class="result-section__title">&gt; URLS EXTRACTED</h3>
+        <div id="urls-list" class="url-list"></div>
+      </div>
+
+      <div class="result-section">
+        <h3 class="result-section__title">&gt; SECURITY RECOMMENDATIONS</h3>
+        <ul id="recommendations-list" class="recommendations-list"></ul>
+      </div>
+
+    </div>
+  </section>
+
+</main>
+
+<!-- ============================== FOOTER ============================== -->
+<footer class="site-footer">
+  <p>
+    PhishGuard performs deterministic, rule-based heuristic analysis only &mdash; no AI or machine
+    learning is used. It is an educational aid and does not replace professional security review.
+  </p>
+</footer>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
